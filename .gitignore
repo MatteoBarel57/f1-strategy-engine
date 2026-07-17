@@ -1,0 +1,26 @@
+# Ambiente Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Cache FastF1 (dati grezzi scaricati, molto pesanti - non vanno su git)
+data/raw/fastf1_cache/
+
+# Database locale
+*.db
+*.sqlite3
+
+# Variabili ambiente
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
