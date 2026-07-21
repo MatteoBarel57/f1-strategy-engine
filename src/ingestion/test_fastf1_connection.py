@@ -1,43 +1,55 @@
 """
-Script di verifica: scarica i dati di UNA gara di test tramite FastF1
-e stampa un riassunto, per confermare che tutto funzioni prima di
-costruire la pipeline di ingestion completa.
+Script di ingestion: scarica le gare delle stagioni 2023 e 2024
+tramite FastF1 e le salva nel database. Sicuro da rilanciare: salta
+le gare gia' presenti nel database.
 
 Uso:
     python -m src.ingestion.test_fastf1_connection
 """
-from pathlib import Path
+import os
+import sqlite3
 import fastf1
+import pandas as pd
 
-# FastF1 salva localmente le risposte già scaricate (cache), così
-# non richiami l'API ogni volta che rilanci lo script durante lo sviluppo.
-CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "fastf1_cache"
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-fastf1.Cache.enable_cache(str(CACHE_DIR))
+os.makedirs("fastf1_cache", exist_ok=True)
+fastf1.Cache.enable_cache("fastf1_cache")
 
+conn = sqlite3.connect("f1_data.db")
 
-def main() -> None:
-    # Gara di prova: GP di Monza 2023 (circuito noto, buona per un primo test)
-    session = fastf1.get_session(2023, "Monza", "R")
-    session.load()
+# Controlliamo quali gare sono gia' state salvate, per non riscaricarle
+try:
+    existing = pd.read_sql("SELECT DISTINCT season, round FROM laps", conn)
+    already_downloaded = set(zip(existing["season"], existing["round"]))
+except Exception:
+    already_downloaded = set()
 
-    print("=== Info sessione ===")
-    print(f"Evento: {session.event['EventName']}")
-    print(f"Data: {session.event['EventDate']}")
-    print(f"Giri totali: {session.total_laps}")
+gare_per_stagione = {
+    2023: range(1, 23),
+    2024: range(1, 25),
+}
 
-    print("\n=== Primi 5 giri registrati ===")
-    print(
-        session.laps[
-            ["Driver", "LapNumber", "LapTime", "Compound", "TyreLife"]
-        ].head()
-    )
+for season in gare_per_stagione:
+    for round_number in gare_per_stagione[season]:
 
-    print("\n=== Meteo (prime righe) ===")
-    print(session.weather_data.head())
+        if (season, round_number) in already_downloaded:
+            print(f"Gia' presente: {season} round {round_number}, salto.")
+            continue
 
-    print("\nConnessione a FastF1 funzionante correttamente.")
+        print(f"\nScarico {season} - round {round_number}...")
 
+        try:
+            session = fastf1.get_session(season, round_number, "R")
+            session.load()
 
-if __name__ == "__main__":
-    main()
+            laps = session.laps.copy()
+            laps["season"] = session.event["EventDate"].year
+            laps["round"] = session.event["RoundNumber"]
+
+            laps.to_sql("laps", conn, if_exists="append", index=False)
+            print(f"Salvato: {session.event['EventName']}")
+
+        except Exception as errore:
+            print(f"FALLITO ({season} round {round_number}): {errore}")
+
+conn.close()
+print("\nFatto! Tutte le gare processate.")

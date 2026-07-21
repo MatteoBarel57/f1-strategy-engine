@@ -7,6 +7,7 @@ __pycache__/
 
 # Cache FastF1 (dati grezzi scaricati, molto pesanti - non vanno su git)
 data/raw/fastf1_cache/
+fastf1_cache/
 
 # Database locale
 *.db
@@ -14,6 +15,9 @@ data/raw/fastf1_cache/
 
 # Variabili ambiente
 .env
+
+# File temporanei
+tmp.py
 
 # IDE
 .vscode/
